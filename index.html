@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geometry CC 3a Check-In Practice</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<style>
+  :root { --ok:#1e7b34; --okbg:#e6f4ea; --bad:#b3261e; --badbg:#fce8e6; --line:#999; --ink:#111; --blue:#1f4e9c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#fff; color:var(--ink); font-family:"Bookman Old Style","Bookman",Georgia,serif; font-size:17px; line-height:1.45; }
+  .wrap { max-width:860px; margin:0 auto; padding:16px; }
+  h1 { font-size:22px; margin:6px 0 2px; }
+  h2 { font-size:18px; margin:0 0 10px; }
+  .sub { color:#444; margin-bottom:14px; }
+  .card { border:1px solid var(--line); padding:16px; margin-bottom:14px; background:#fff; }
+  label.blk { display:block; margin:8px 0 4px; font-weight:bold; }
+  input[type=text] { font:inherit; padding:5px 7px; border:1px solid #777; }
+  input.num { width:58px; text-align:center; }
+  input.expr { width:96px; text-align:center; }
+  input.name { width:100%; max-width:320px; }
+  select { font:inherit; padding:4px; border:1px solid #777; max-width:100%; }
+  button { font:inherit; padding:7px 14px; border:1px solid #333; background:#f2f2f2; cursor:pointer; }
+  button.primary { background:#1f4e9c; color:#fff; border-color:#1f4e9c; }
+  button:disabled { opacity:.45; cursor:default; }
+  .levels { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin-top:8px; }
+  .levels button { text-align:left; padding:10px 12px; background:#fff; }
+  .levels button b { display:block; font-size:17px; }
+  .levels button span { font-size:14px; color:#444; }
+  .levels button.sel { outline:3px solid var(--blue); }
+  .bar { height:10px; background:#e6e6e6; border:1px solid #bbb; margin:6px 0 12px; }
+  .bar > div { height:100%; background:var(--blue); width:0; }
+  .meta { display:flex; justify-content:space-between; font-size:14px; color:#444; flex-wrap:wrap; gap:6px; }
+  .tip { border-left:4px solid #888; background:#f5f5f5; padding:8px 10px; margin:10px 0; font-size:15.5px; }
+  .item { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:10px 0; padding:6px 8px; border:1px solid transparent; }
+  .item .lab { min-width:0; }
+  .ok { background:var(--okbg) !important; border-color:var(--ok) !important; }
+  .bad { background:var(--badbg) !important; border-color:var(--bad) !important; }
+  .opt { display:flex; align-items:flex-start; gap:8px; padding:7px 9px; border:1px solid #ccc; margin:6px 0; cursor:pointer; }
+  .opt input { margin-top:5px; }
+  .fb { margin-top:12px; padding:9px 11px; display:none; }
+  .fb.show { display:block; }
+  .fb.good { background:var(--okbg); border:1px solid var(--ok); }
+  .fb.poor { background:var(--badbg); border:1px solid var(--bad); }
+  .fb ul { margin:6px 0 0 18px; padding:0; }
+  .nav { display:flex; justify-content:space-between; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .graphrow { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
+  .graphrow svg { max-width:100%; height:auto; border:1px solid #ddd; background:#fff; }
+  .plotctl { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px; font-size:15.5px; }
+  table.steps { border-collapse:collapse; margin:8px 0; }
+  table.steps td, table.steps th { border:1px solid #777; padding:5px 10px; text-align:left; }
+  table.steps th { background:#eee; }
+  .done { text-align:center; }
+  .done .big { font-size:40px; font-weight:bold; margin:6px 0; }
+  .done table { margin:10px auto; border-collapse:collapse; }
+  .done td { padding:4px 12px; text-align:left; border-bottom:1px solid #ddd; }
+  .warn { color:var(--bad); font-size:15px; margin-top:8px; }
+  .qnum { font-weight:bold; }
+  .pts { font-size:14px; color:#555; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+"use strict";
+// ================= transformation helpers =================
+const T = {
+  tr: (a, b) => ([x, y]) => [x + a, y + b],
+  rx: ([x, y]) => [x, -y],
+  ry: ([x, y]) => [-x, y],
+  ryx: ([x, y]) => [y, x],
+  r90: ([x, y]) => [-y, x],
+  r180: ([x, y]) => [-x, -y],
+  r270: ([x, y]) => [y, -x],
+};
+const comp = (...fs) => (p) => fs.reduce((q, f) => f(q), p);
+const RULES = ["(x + a, y + b)", "(x, −y)", "(−x, y)", "(y, x)", "(−y, x)", "(−x, −y)", "(y, −x)"];
+const fmt = (v) => (v < 0 ? "−" + Math.abs(v) : String(v));
+const P = (L, p) => `$${L}(${p[0]}, ${p[1]})$`;
+const labels = (names, prime) => names.map((n) => n + prime);
+const shape = (names, pts, prime = "", style = "pre") => ({ names: labels(names, prime), pts, style });
+
+// ================= question bank =================
+// item kinds: pt (coordinate pair), rule (two linear expressions), sel (dropdown)
+// question parts: choice (radio, 1 pt), multi (select all, 1 pt), items (1 pt each), plot (1 pt per vertex)
+const BANK = {};
+
+// ---------------- INCOMPLETE ----------------
+BANK.Incomplete = [
+  { prompt: "In a transformation, the original figure is called the ________.",
+    choice: { options: ["pre-image", "image", "prime", "rule"], answer: 0 },
+    hint: "The image is the new figure after the move. What do we call the figure before the move?" },
+  { prompt: "Match each everyday word to the transformation it describes.",
+    items: [
+      { kind: "sel", label: "Slide", options: ["Translation", "Reflection", "Rotation"], ans: "Translation", hint: "Which transformation moves every point the same distance in the same direction?" },
+      { kind: "sel", label: "Flip", options: ["Translation", "Reflection", "Rotation"], ans: "Reflection", hint: "Think of folding patty paper over a line." },
+      { kind: "sel", label: "Turn", options: ["Translation", "Reflection", "Rotation"], ans: "Rotation", hint: "Think of spinning patty paper around a point." },
+    ] },
+  { prompt: "Translate $P(2, 3)$ using the rule $(x, y) \\to (x + 4, y - 1)$.",
+    tip: "Add $4$ to the x-coordinate. Subtract $1$ from the y-coordinate.",
+    items: [{ kind: "pt", label: "$P'$", ans: T.tr(4, -1)([2, 3]), hint: "Start with $x = 2$ and $y = 3$. Do the operation in the rule to each one." }] },
+  { prompt: "Write the rule for a translation $3$ units right and $2$ units down.",
+    tip: "Right and left change $x$. Up and down change $y$. Right and up are positive. Left and down are negative.",
+    items: [{ kind: "rule", label: "Rule:", ans: ["x+3", "y-2"], hint: "Moving right adds to $x$. Moving down subtracts from $y$." }] },
+  { prompt: "Translate triangle $ABC$ using the rule $(x, y) \\to (x - 4, y + 1)$. Click the grid to plot $A'$, then $B'$, then $C'$.",
+    tip: "Each point moves $4$ units left and $1$ unit up.",
+    plot: { pre: shape(["A", "B", "C"], [[1, 1], [4, 1], [2, 4]]), f: T.tr(-4, 1) },
+    hint: "Count from each pre-image point: $4$ units left, then $1$ unit up. Red points are not in the right spot yet." },
+  { prompt: "Reflect $P(3, 5)$ over the x-axis.",
+    tip: "When you reflect over the x-axis, the x-coordinate stays the same and the y-coordinate changes sign.",
+    items: [{ kind: "pt", label: "$P'$", ans: T.rx([3, 5]), hint: "Keep the x-coordinate. Change the sign of the y-coordinate." }] },
+  { prompt: "Which rule reflects a figure over the y-axis?",
+    tip: "When you reflect over the y-axis, the y-coordinate stays the same.",
+    choice: { options: ["$(x, y) \\to (-x, y)$", "$(x, y) \\to (x, -y)$", "$(x, y) \\to (y, x)$", "$(x, y) \\to (-x, -y)$"], answer: 0 },
+    hint: "Look for the rule where $y$ does not change and $x$ changes sign." },
+  { prompt: "Reflect triangle $DEF$ over the y-axis. Click the grid to plot $D'$, then $E'$, then $F'$.",
+    tip: "Each image point is the same distance from the y-axis as its pre-image, on the other side.",
+    plot: { pre: shape(["D", "E", "F"], [[-5, 1], [-2, 1], [-4, 4]]), f: T.ry, boldY: true },
+    hint: "Count how far each point is from the y-axis. Count the same distance on the other side. The height stays the same." },
+  { prompt: "Rotate $Q(4, -2)$ $180^\\circ$ about the origin.",
+    tip: "The rule for a $180^\\circ$ rotation is $(x, y) \\to (-x, -y)$.",
+    items: [{ kind: "pt", label: "$Q'$", ans: T.r180([4, -2]), hint: "Change the sign of both coordinates. A negative becomes positive." }] },
+  { prompt: "Which rule rotates a figure $90^\\circ$ counterclockwise about the origin?",
+    tip: "For a $90^\\circ$ counterclockwise rotation, the coordinates switch places and the new x-coordinate changes sign.",
+    choice: { options: ["$(x, y) \\to (-y, x)$", "$(x, y) \\to (y, -x)$", "$(x, y) \\to (-x, -y)$", "$(x, y) \\to (y, x)$"], answer: 0 },
+    hint: "The coordinates switch places, so look for $y$ first. Then check which one has the negative on the new x-coordinate." },
+  { prompt: "Rotate $R(3, 1)$ $90^\\circ$ counterclockwise about the origin using the rule $(x, y) \\to (-y, x)$.",
+    items: [{ kind: "pt", label: "$R'$", ans: T.r90([3, 1]), hint: "In this rule, the new x-coordinate is the opposite of $y$, and the new y-coordinate is $x$." }] },
+  { prompt: `Triangle $ABC$ has vertices ${P("A", [2, 4])}, ${P("B", [5, 1])}, and ${P("C", [1, 1])}. Its image has vertices ${P("A'", [-2, 4])}, ${P("B'", [-5, 1])}, and ${P("C'", [-1, 1])}. Which transformation is this?`,
+    tip: "Compare each point to its image. Which coordinate stayed the same? Which coordinate changed sign?",
+    graph: { shapes: [shape(["A", "B", "C"], [[2, 4], [5, 1], [1, 1]]), shape(["A", "B", "C"], [[-2, 4], [-5, 1], [-1, 1]], "'", "img")] },
+    choice: { options: ["Reflection over the y-axis", "Reflection over the x-axis", "Rotation $180^\\circ$ about the origin", "Translation $4$ units left"], answer: 0 },
+    hint: "The y-coordinates did not change. Which line flips a figure left and right?" },
+  { prompt: "A student connected each vertex of a figure to its image (or to a center point $C$). Name the transformation for each description.",
+    tip: "<b>Translation:</b> the segments are parallel and the same length.<br><b>Reflection:</b> the segments are perpendicular to the line and are cut in half by the line.<br><b>Rotation:</b> each vertex and its image are the same distance from the center, and the angles at the center are equal.",
+    items: [
+      { kind: "sel", label: "a. Each segment is cut in half by line $\\ell$ and meets $\\ell$ at a right angle.", options: ["Translation", "Reflection", "Rotation"], ans: "Reflection", hint: "Which transformation uses a line?" },
+      { kind: "sel", label: "b. All of the segments are $3$ cm long and parallel.", options: ["Translation", "Reflection", "Rotation"], ans: "Translation", hint: "Every point moved the same distance in the same direction." },
+      { kind: "sel", label: "c. Each vertex and its image are the same distance from point $C$.", options: ["Translation", "Reflection", "Rotation"], ans: "Rotation", hint: "Which transformation turns around a center point?" },
+    ] },
+  { prompt: "Reflect $P(1, 2)$ over the x-axis. Then translate the image using $(x, y) \\to (x + 3, y)$.",
+    tip: "Do the steps in order. Use $P'$ as the starting point for step 2.",
+    items: [
+      { kind: "pt", label: "Step 1: $P'$", ans: T.rx([1, 2]), hint: "Over the x-axis, keep $x$ and change the sign of $y$." },
+      { kind: "pt", label: "Step 2: $P''$", ans: comp(T.rx, T.tr(3, 0))([1, 2]), hint: "Start from $P'$, not $P$. Add $3$ to the x-coordinate." },
+    ] },
+];
+
+// ---------------- APPROACHING ----------------
+BANK.Approaching = [
+  { prompt: "Choose the rule for each transformation.",
+    items: [
+      { kind: "sel", label: "Reflection over the x-axis", options: RULES.slice(1), ans: "(x, −y)", hint: "Over the x-axis, the x-coordinate stays the same." },
+      { kind: "sel", label: "Reflection over the y-axis", options: RULES.slice(1), ans: "(−x, y)", hint: "Over the y-axis, the y-coordinate stays the same." },
+      { kind: "sel", label: "Reflection over the line $y = x$", options: RULES.slice(1), ans: "(y, x)", hint: "Over $y = x$, the coordinates switch places with no sign change." },
+      { kind: "sel", label: "Rotation $180^\\circ$ about the origin", options: RULES.slice(1), ans: "(−x, −y)", hint: "A half turn changes the sign of both coordinates." },
+    ] },
+  { prompt: "Write the rule for a translation $5$ units left and $3$ units up.",
+    items: [{ kind: "rule", label: "Rule:", ans: ["x-5", "y+3"], hint: "Left changes $x$ and is negative. Up changes $y$ and is positive." }] },
+  { prompt: "Translate triangle $ABC$ using the rule $(x, y) \\to (x + 2, y - 5)$. Click the grid to plot $A'$, then $B'$, then $C'$.",
+    plot: { pre: shape(["A", "B", "C"], [[-4, 3], [-1, 4], [-2, 1]]), f: T.tr(2, -5) },
+    hint: "From each point, count $2$ units right and $5$ units down." },
+  { prompt: "Reflect triangle $JKL$ over the x-axis. Find the coordinates of each image point.",
+    graph: { shapes: [shape(["J", "K", "L"], [[-3, 2], [1, 5], [4, 1]])] },
+    items: [
+      { kind: "pt", label: "$J'$", ans: T.rx([-3, 2]), hint: "Read $J$ from the graph first. Over the x-axis, keep $x$ and change the sign of $y$." },
+      { kind: "pt", label: "$K'$", ans: T.rx([1, 5]), hint: "Read $K$ from the graph first. Keep $x$ and change the sign of $y$." },
+      { kind: "pt", label: "$L'$", ans: T.rx([4, 1]), hint: "Read $L$ from the graph first. Keep $x$ and change the sign of $y$." },
+    ] },
+  { prompt: "Rotate triangle $MNP$ $90^\\circ$ counterclockwise about the origin. Click the grid to plot $M'$, then $N'$, then $P'$.",
+    tip: "Rule: $(x, y) \\to (-y, x)$",
+    plot: { pre: shape(["M", "N", "P"], [[1, 1], [4, 2], [2, 4]]), f: T.r90 },
+    hint: "Use the rule on each vertex before you plot. A $90^\\circ$ counterclockwise turn moves a point in Quadrant I into Quadrant II." },
+  { prompt: "Rotate $S(-2, 5)$ $90^\\circ$ clockwise about the origin.",
+    items: [
+      { kind: "sel", label: "Rule:", options: RULES.slice(1), ans: "(y, −x)", hint: "Clockwise is the same as $270^\\circ$ counterclockwise. The coordinates switch places and the new y-coordinate changes sign." },
+      { kind: "pt", label: "$S'$", ans: T.r270([-2, 5]), hint: "Use the rule you chose: the new x is $y$, the new y is the opposite of $x$." },
+    ] },
+  { prompt: `Triangle $ABC$ has vertices ${P("A", [1, 3])}, ${P("B", [4, 2])}, and ${P("C", [2, -1])}. Its image has vertices ${P("A'", [-1, -3])}, ${P("B'", [-4, -2])}, and ${P("C'", [-2, 1])}. Describe the transformation.`,
+    choice: { options: ["Rotation $180^\\circ$ about the origin", "Reflection over the x-axis", "Reflection over the y-axis", "Rotation $90^\\circ$ counterclockwise about the origin"], answer: 0 },
+    hint: "Compare signs. Did one coordinate change sign, or both? Did the coordinates switch places?" },
+  { prompt: "A student connected each vertex of a figure to its image (or to a center point $C$). Name the transformation for each description.",
+    items: [
+      { kind: "sel", label: "a. All of the segments are parallel and the same length.", options: ["Translation", "Reflection", "Rotation"], ans: "Translation", hint: "Which transformation moves every point the same distance in the same direction?" },
+      { kind: "sel", label: "b. Each vertex and its image are the same distance from point $C$, and each angle at $C$ measures $90^\\circ$.", options: ["Translation", "Reflection", "Rotation"], ans: "Rotation", hint: "Which transformation has a center and an angle?" },
+      { kind: "sel", label: "c. Each segment is perpendicular to line $\\ell$ and is cut in half by $\\ell$.", options: ["Translation", "Reflection", "Rotation"], ans: "Reflection", hint: "Which transformation has a line that acts like a mirror?" },
+    ] },
+  { prompt: "Rotate $T(2, 3)$ $180^\\circ$ about the origin. Then translate the image using $(x, y) \\to (x + 4, y + 1)$.",
+    items: [
+      { kind: "pt", label: "After rotation: $T'$", ans: T.r180([2, 3]), hint: "A $180^\\circ$ rotation changes the sign of both coordinates." },
+      { kind: "pt", label: "After translation: $T''$", ans: comp(T.r180, T.tr(4, 1))([2, 3]), hint: "Start from $T'$. Add $4$ to $x$ and $1$ to $y$." },
+      { kind: "sel", label: "Would you get the same $T''$ if you translated first, then rotated?", options: ["Yes, the order does not matter", "No, the order matters"], ans: "No, the order matters", hint: "Try it: translate $T(2, 3)$ first, then rotate $180^\\circ$. Compare with your $T''$." },
+    ] },
+  { prompt: "A student was asked to reflect triangle $ABC$ over the y-axis. The student's work is shown below.",
+    html: `<table class="steps"><tr><th>Step</th><th>Work</th></tr>
+      <tr><td>1</td><td>Rule: $(x, y) \\to (-x, y)$</td></tr>
+      <tr><td>2</td><td>$A(3, 1) \\to A'(-3, 1)$</td></tr>
+      <tr><td>3</td><td>$B(5, -2) \\to B'(5, 2)$</td></tr>
+      <tr><td>4</td><td>$C(1, 4) \\to C'(-1, 4)$</td></tr></table>`,
+    items: [
+      { kind: "sel", label: "Which step has the error?", options: ["Step 1", "Step 2", "Step 3", "Step 4"], ans: "Step 3", hint: "Check each step against the rule in Step 1. Which coordinate should change sign?" },
+      { kind: "pt", label: "The correct image point for that step:", ans: T.ry([5, -2]), hint: "Use the rule $(x, y) \\to (-x, y)$ on the point in the step with the error." },
+    ] },
+];
+
+// ---------------- MEETS ----------------
+BANK.Meets = [
+  { prompt: "Choose the rule for each transformation.",
+    items: [
+      ["Translation $a$ units right and $b$ units up", "(x + a, y + b)", "Right and up add to $x$ and $y$."],
+      ["Reflection over the x-axis", "(x, −y)", "The x-coordinate stays the same."],
+      ["Reflection over the y-axis", "(−x, y)", "The y-coordinate stays the same."],
+      ["Reflection over the line $y = x$", "(y, x)", "The coordinates switch places with no sign change."],
+      ["Rotation $90^\\circ$ counterclockwise about the origin", "(−y, x)", "The coordinates switch places and the new x changes sign."],
+      ["Rotation $180^\\circ$ about the origin", "(−x, −y)", "Both coordinates change sign."],
+      ["Rotation $90^\\circ$ clockwise about the origin", "(y, −x)", "The coordinates switch places and the new y changes sign."],
+    ].map(([label, ans, hint]) => ({ kind: "sel", label, options: RULES, ans, hint })) },
+  { prompt: "Reflect quadrilateral $DEFG$ over the line $y = x$. Click the grid to plot $D'$, $E'$, $F'$, then $G'$.",
+    plot: { pre: shape(["D", "E", "F", "G"], [[1, 4], [2, 6], [4, 6], [3, 4]]), f: T.ryx, xr: [0, 7], yr: [0, 7], yx: true },
+    hint: "Over $y = x$, the coordinates switch places. The image should land on the other side of the line $y = x$." },
+  { prompt: "Rotate triangle $JKL$ $90^\\circ$ clockwise about the origin. Click the grid to plot $J'$, then $K'$, then $L'$.",
+    plot: { pre: shape(["J", "K", "L"], [[-5, 2], [-2, 5], [-1, 1]]), f: T.r270 },
+    hint: "Write the rule for a $90^\\circ$ clockwise rotation first. A clockwise quarter turn moves a point in Quadrant II into Quadrant I." },
+  { prompt: "Triangle $ABC$ was translated to make triangle $A'B'C'$. Write the rule.",
+    graph: { shapes: [shape(["A", "B", "C"], [[-5, -2], [-2, -1], [-4, -5]]), shape(["A", "B", "C"], [[-5, -2], [-2, -1], [-4, -5]].map(T.tr(6, 4)), "'", "img")] },
+    items: [{ kind: "rule", label: "Rule:", ans: ["x+6", "y+4"], hint: "Pick one vertex and its image. Count the change in $x$, then the change in $y$." }] },
+  { prompt: `Triangle $ABC$ has vertices ${P("A", [1, 2])}, ${P("B", [5, 2])}, and ${P("C", [1, 4])}. Its image has vertices ${P("A'", [-2, 1])}, ${P("B'", [-2, 5])}, and ${P("C'", [-4, 1])}.`,
+    items: [
+      { kind: "sel", label: "Describe the transformation.", options: ["Rotation 90° counterclockwise about the origin", "Rotation 90° clockwise about the origin", "Reflection over the line y = x", "Rotation 180° about the origin"], ans: "Rotation 90° counterclockwise about the origin", hint: "The coordinates switched places. Check which new coordinate changed sign." },
+      { kind: "pt", label: "Where does $P(-3, -5)$ land under the same transformation?", ans: T.r90([-3, -5]), hint: "Use the rule for the transformation you chose. Be careful with the signs: the opposite of a negative is positive." },
+    ] },
+  { prompt: "A figure is reflected over line $\\ell$. A student connects each vertex to its image. Which statements are always true? Select all that apply.",
+    multi: { options: ["Each segment is perpendicular to line $\\ell$.", "Line $\\ell$ cuts each segment in half.", "The figure and its image are the same size and shape.", "All of the segments are the same length.", "Each vertex and its image are the same distance from the origin."], answers: [0, 1, 2] },
+    hint: "Picture a reflection with patty paper. A vertex close to the line has a short segment, and a vertex far from the line has a long one." },
+  { prompt: "Triangle $ABC$ is reflected over the y-axis. Then its image is translated using $(x, y) \\to (x + 1, y - 4)$. Find the final image points.",
+    graph: { shapes: [shape(["A", "B", "C"], [[2, 1], [5, 2], [3, 4]])] },
+    items: ["A", "B", "C"].map((L, i) => ({ kind: "pt", label: `$${L}''$`, ans: comp(T.ry, T.tr(1, -4))([[2, 1], [5, 2], [3, 4]][i]),
+      hint: "Reflect over the y-axis first (change the sign of $x$). Then add $1$ to $x$ and subtract $4$ from $y$." })) },
+  { prompt: "Describe a transformation about the origin followed by a translation that carries triangle $PQR$ onto triangle $P''Q''R''$.",
+    graph: { shapes: [shape(["P", "Q", "R"], [[2, 1], [5, 1], [2, 3]]), shape(["P", "Q", "R"], [[2, 1], [5, 1], [2, 3]].map(comp(T.r180, T.tr(1, 6))), "''", "img")] },
+    items: [
+      { kind: "sel", label: "First:", options: ["Rotation 180° about the origin", "Reflection over the x-axis", "Reflection over the y-axis", "Rotation 90° counterclockwise about the origin"], ans: "Rotation 180° about the origin", hint: "Look at how $PQ$ and $PR$ point in the image. Which transformation turns the triangle so they point that way?" },
+      { kind: "rule", label: "Then translate:", ans: ["x+1", "y+6"], hint: "Apply your first transformation to $P$. Then count from that point to $P''$." },
+    ] },
+  { prompt: "A student was asked to reflect $A(4, 1)$ over the y-axis and then translate it using $(x, y) \\to (x + 2, y - 3)$. The student's work is shown below.",
+    html: `<table class="steps"><tr><th>Step</th><th>Work</th></tr>
+      <tr><td>1</td><td>Translate: $A(4, 1) \\to A'(6, -2)$</td></tr>
+      <tr><td>2</td><td>Reflect over the y-axis: $A'(6, -2) \\to A''(-6, -2)$</td></tr></table>`,
+    items: [
+      { kind: "sel", label: "What is the error?", options: ["The steps were done in the wrong order", "The translation was done incorrectly", "The reflection was done incorrectly", "There is no error"], ans: "The steps were done in the wrong order", hint: "Read the directions again. Which transformation should come first?" },
+      { kind: "pt", label: "The correct $A''$:", ans: comp(T.ry, T.tr(2, -3))([4, 1]), hint: "Reflect $A$ over the y-axis first. Then use the translation." },
+    ] },
+];
+
+// ---------------- EXCEEDS ----------------
+BANK.Exceeds = [
+  { prompt: "Point $A$ is rotated $90^\\circ$ counterclockwise about the origin. Its image is $A'(-3, 5)$. What are the coordinates of $A$?",
+    items: [{ kind: "pt", label: "$A$", ans: [5, 3], hint: "Work backwards. Undo a $90^\\circ$ counterclockwise turn with a $90^\\circ$ clockwise turn, then check your answer with $(x, y) \\to (-y, x)$." }] },
+  { prompt: "Point $B$ is reflected over the x-axis. Then its image is translated using $(x, y) \\to (x - 4, y + 6)$. The final image is $B''(-1, 2)$. What are the coordinates of $B$?",
+    items: [{ kind: "pt", label: "$B$", ans: [3, 4], hint: "Undo the steps in reverse order: undo the translation first, then undo the reflection. Check your answer by going forward." }] },
+  { prompt: "A figure is reflected over the x-axis and then reflected over the y-axis.",
+    items: [
+      { kind: "sel", label: "Which single transformation gives the same image?", options: ["Rotation 180° about the origin", "Reflection over the line y = x", "Rotation 90° clockwise about the origin", "Translation"], ans: "Rotation 180° about the origin", hint: "Follow a point such as $(2, 1)$ through both reflections and compare." },
+      { kind: "sel", label: "Rule for the combined transformation:", options: RULES.slice(1), ans: "(−x, −y)", hint: "The first reflection changes the sign of one coordinate. The second changes the sign of the other." },
+    ] },
+  { prompt: "Describe a transformation followed by a translation that carries triangle $PQR$ onto triangle $P''Q''R''$.",
+    graph: { shapes: [shape(["P", "Q", "R"], [[1, 2], [3, 2], [1, 5]]), shape(["P", "Q", "R"], [[1, 2], [3, 2], [1, 5]].map(comp(T.ryx, T.tr(-6, -5))), "''", "img")] },
+    items: [
+      { kind: "sel", label: "First:", options: ["Reflection over the line y = x", "Reflection over the x-axis", "Reflection over the y-axis", "Rotation 90° counterclockwise about the origin"], ans: "Reflection over the line y = x", hint: "$PQ$ is horizontal in the pre-image and vertical in the image. Also check whether the vertices go the same way around (orientation)." },
+      { kind: "rule", label: "Then translate:", ans: ["x-6", "y-5"], hint: "Apply your first transformation to $P$. Then count from that point to $P''$." },
+    ] },
+  { prompt: "Which pairs of transformations produce the same image no matter which one is done first? Select all that apply.",
+    multi: { options: ["Translate $(x, y) \\to (x + 2, y - 1)$ and translate $(x, y) \\to (x - 5, y + 3)$", "Reflect over the x-axis and reflect over the y-axis", "Rotate $90^\\circ$ counterclockwise and rotate $180^\\circ$ about the origin", "Reflect over the x-axis and translate $(x, y) \\to (x + 3, y)$", "Reflect over the x-axis and translate $(x, y) \\to (x, y + 2)$", "Reflect over the line $y = x$ and reflect over the x-axis"], answers: [0, 1, 2, 3] },
+    hint: "Test each pair with a point such as $(2, 1)$. Do it in both orders and compare the final points." },
+  { prompt: "Rotate triangle $ABC$ $180^\\circ$ about the origin. Then reflect the image over the line $y = x$. Click the grid to plot the final image $A''$, $B''$, then $C''$.",
+    plot: { pre: shape(["A", "B", "C"], [[1, 2], [4, 1], [3, 4]]), f: comp(T.r180, T.ryx), prime: "''", yx: true },
+    hint: "Find $A'$, $B'$, $C'$ first, then reflect those over $y = x$. Only plot the final points." },
+  { prompt: "Jordan says that reflecting a figure over the line $y = x$ and then over the x-axis is the same as rotating it $90^\\circ$ counterclockwise about the origin.",
+    items: [
+      { kind: "sel", label: "Is Jordan correct?", options: ["No, it is the same as a 90° clockwise rotation", "Yes, Jordan is correct", "No, it is the same as a 180° rotation", "No, it is the same as a reflection over the y-axis"], ans: "No, it is the same as a 90° clockwise rotation", hint: "Follow $(2, 1)$ through both reflections in order. Then compare to each rotation rule." },
+      { kind: "sel", label: "Rule for the combined transformation:", options: RULES.slice(1), ans: "(y, −x)", hint: "Over $y = x$ the coordinates switch. Then over the x-axis the second coordinate changes sign." },
+    ] },
+];
+
+const LEVELS = [
+  ["Incomplete", "0-49% on the Check-In"],
+  ["Approaching", "50-69% on the Check-In"],
+  ["Meets", "70-89% on the Check-In"],
+  ["Exceeds", "90-100% on the Check-In"],
+];
+
+// ================= utilities =================
+function shuffleKeepNotFirst(arr, correctIdx) {
+  const idx = arr.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  if (correctIdx != null && idx[0] === correctIdx) { const j = 1 + Math.floor(Math.random() * (idx.length - 1)); [idx[0], idx[j]] = [idx[j], idx[0]]; }
+  return idx;
+}
+function parseNum(s) {
+  s = String(s).trim().replace(/[−–—]/g, "-").replace(/\s+/g, "");
+  if (!/^[+-]?\d+(\.\d+)?$/.test(s)) return null;
+  return Number(s);
+}
+// linear expression in x, y -> {x, y, c}
+function parseLin(s) {
+  s = String(s).toLowerCase().replace(/[−–—]/g, "-").replace(/\s+/g, "");
+  if (!s || !/^[+-]?(\d+|x|y)([+-](\d+|x|y))*$/.test(s)) return null;
+  const out = { x: 0, y: 0, c: 0 };
+  (s.match(/[+-]?(\d+|x|y)/g) || []).forEach((t) => {
+    const sign = t[0] === "-" ? -1 : 1, body = t.replace(/^[+-]/, "");
+    if (body === "x") out.x += sign; else if (body === "y") out.y += sign; else out.c += sign * Number(body);
+  });
+  return out;
+}
+const sameLin = (a, b) => a && b && a.x === b.x && a.y === b.y && a.c === b.c;
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function renderMath(el) {
+  if (window.renderMathInElement) renderMathInElement(el, { delimiters: [{ left: "$", right: "$", display: false }], throwOnError: false });
+}
+
+// ================= SVG grid =================
+const CELL = 28;
+function gridSVG(spec, interactive) {
+  const xr = spec.xr || [-6, 6], yr = spec.yr || [-6, 6];
+  const pad = 26;
+  const W = (xr[1] - xr[0]) * CELL + pad * 2, H = (yr[1] - yr[0]) * CELL + pad * 2;
+  const X = (x) => pad + (x - xr[0]) * CELL, Y = (y) => pad + (yr[1] - y) * CELL;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Georgia,serif" ${interactive ? 'style="cursor:crosshair"' : ""}>`;
+  for (let x = xr[0]; x <= xr[1]; x++) s += `<line x1="${X(x)}" y1="${Y(yr[0])}" x2="${X(x)}" y2="${Y(yr[1])}" stroke="#c8c8c8" stroke-width="1"/>`;
+  for (let y = yr[0]; y <= yr[1]; y++) s += `<line x1="${X(xr[0])}" y1="${Y(y)}" x2="${X(xr[1])}" y2="${Y(y)}" stroke="#c8c8c8" stroke-width="1"/>`;
+  if (yr[0] <= 0 && yr[1] >= 0) s += `<line x1="${X(xr[0]) - 8}" y1="${Y(0)}" x2="${X(xr[1]) + 8}" y2="${Y(0)}" stroke="#000" stroke-width="1.6"/>`;
+  if (xr[0] <= 0 && xr[1] >= 0) s += `<line x1="${X(0)}" y1="${Y(yr[0]) + 8}" x2="${X(0)}" y2="${Y(yr[1]) - 8}" stroke="#000" stroke-width="${spec.boldY ? 3 : 1.6}"/>`;
+  s += `<text x="${X(xr[1]) + 10}" y="${Y(0) + 4}" font-size="13" font-style="italic">x</text>`;
+  s += `<text x="${X(0) + 5}" y="${Y(yr[1]) - 10}" font-size="13" font-style="italic">y</text>`;
+  for (let x = xr[0]; x <= xr[1]; x++) if (x && x % 2 === 0) s += `<text x="${X(x)}" y="${Y(0) + 14}" font-size="10" text-anchor="middle" fill="#333">${fmt(x)}</text>`;
+  for (let y = yr[0]; y <= yr[1]; y++) if (y && y % 2 === 0) s += `<text x="${X(0) - 4}" y="${Y(y) + 3.5}" font-size="10" text-anchor="end" fill="#333">${fmt(y)}</text>`;
+  if (spec.yx) {
+    const lo = Math.max(xr[0], yr[0]), hi = Math.min(xr[1], yr[1]);
+    s += `<line x1="${X(lo)}" y1="${Y(lo)}" x2="${X(hi)}" y2="${Y(hi)}" stroke="#000" stroke-width="1.3"/>`;
+    s += `<text x="${X(hi) - 6}" y="${Y(hi) + 2}" font-size="12" font-style="italic" text-anchor="end">y = x</text>`;
+  }
+  (spec.shapes || []).forEach((sh) => { s += polySVG(sh, X, Y, sh.style === "img" ? "#1f4e9c" : "#000", sh.style === "img"); });
+  s += `<rect class="hit" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
+  s += `<g class="user"></g></svg>`;
+  return { svg: s, X, Y, xr, yr, pad };
+}
+function labelOffsets(pts) {
+  const k = pts.length;
+  return pts.map((p, i) => {
+    const a = pts[(i - 1 + k) % k], b = pts[(i + 1) % k];
+    const u = [p[0] - a[0], p[1] - a[1]], v = [p[0] - b[0], p[1] - b[1]];
+    const nu = Math.hypot(...u) || 1, nv = Math.hypot(...v) || 1;
+    let d = [u[0] / nu + v[0] / nv, u[1] / nu + v[1] / nv]; let n = Math.hypot(...d);
+    if (n < 1e-6) { d = [-u[1] / nu, u[0] / nu]; n = 1; }
+    return [d[0] / n, d[1] / n];
+  });
+}
+function polySVG(sh, X, Y, color, dashed, marks) {
+  const pts = sh.pts; let s = "";
+  if (pts.length > 1) s += `<polygon points="${pts.map((p) => X(p[0]) + "," + Y(p[1])).join(" ")}" fill="${color === "#000" ? "rgba(0,0,0,0.04)" : "rgba(31,78,156,0.08)"}" stroke="${color}" stroke-width="2" ${dashed ? 'stroke-dasharray="6 4"' : ""}/>`;
+  const offs = pts.length > 2 ? labelOffsets(pts) : pts.map(() => [0.5, 0.7]);
+  pts.forEach((p, i) => {
+    const c = marks ? marks[i] || color : color;
+    s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${marks ? 5.5 : 4}" fill="${c}"/>`;
+    s += `<text x="${X(p[0]) + offs[i][0] * 17}" y="${Y(p[1]) - offs[i][1] * 17 + 5}" font-size="14" font-weight="bold" text-anchor="middle" fill="${c}" paint-order="stroke" stroke="#fff" stroke-width="3">${esc(sh.names[i])}</text>`;
+  });
+  return s;
+}
+
+// ================= state =================
+const S = { first: "", last: "", level: null, qs: [], i: 0, screen: "start" };
+
+function buildQuestions(level) {
+  return BANK[level].map((q, n) => {
+    const st = { q, n, checked: false, firstScore: null, max: 0, resp: {} };
+    if (q.choice) { st.order = shuffleKeepNotFirst(q.choice.options, q.choice.answer); st.max += 1; }
+    if (q.multi) { st.order = shuffleKeepNotFirst(q.multi.options, null); st.max += 1; }
+    if (q.items) {
+      st.itemOrders = q.items.map((it) => (it.kind === "sel" ? shuffleKeepNotFirst(it.options, it.options.indexOf(it.ans)) : null));
+      st.max += q.items.length;
+    }
+    if (q.plot) {
+      const prime = q.plot.prime || "'";
+      st.plotTarget = q.plot.pre.pts.map(q.plot.f);
+      st.plotNames = q.plot.pre.names.map((L) => L + prime);
+      st.placed = [];
+      st.max += st.plotTarget.length;
+    }
+    return st;
+  });
+}
+
+// ================= screens =================
+const app = document.getElementById("app");
+function render() {
+  if (S.screen === "start") return renderStart();
+  if (S.screen === "done") return renderDone();
+  renderQuestion();
+}
+
+function renderStart() {
+  app.innerHTML = `
+  <h1>Geometry CC 3a Check-In Practice</h1>
+  <div class="sub">Outcome 3a: Transformations</div>
+  <div class="card">
+    <label class="blk" for="fn">First name</label><input id="fn" class="name" type="text" autocomplete="off" value="${esc(S.first)}">
+    <label class="blk" for="ln">Last name</label><input id="ln" class="name" type="text" autocomplete="off" value="${esc(S.last)}">
+    <label class="blk" style="margin-top:16px">Choose your level (from your Check-In score)</label>
+    <div class="levels">${LEVELS.map(([L, d]) => `<button type="button" data-l="${L}" class="${S.level === L ? "sel" : ""}"><b>${L}</b><span>${d}</span></button>`).join("")}</div>
+    <div style="margin-top:16px"><button class="primary" id="go">Start</button></div>
+    <div class="warn" id="sw"></div>
+  </div>
+  <div class="card" style="font-size:15.5px">
+    <b>Directions:</b> Answer one question at a time and press <b>Check Answer</b> to get feedback. You can fix your answer and check again, but your score counts only your first check. When you finish every question, take a screenshot of the completion screen and submit it on Canvas.
+    <div class="warn">Do not refresh this page. Your progress is not saved.</div>
+  </div>`;
+  app.querySelectorAll(".levels button").forEach((b) => b.onclick = () => { S.first = fn.value; S.last = ln.value; S.level = b.dataset.l; renderStart(); });
+  document.getElementById("go").onclick = () => {
+    S.first = fn.value.trim(); S.last = ln.value.trim();
+    const w = document.getElementById("sw");
+    if (!S.first || !S.last) { w.textContent = "Please type your first and last name."; return; }
+    if (!S.level) { w.textContent = "Please choose your level."; return; }
+    S.qs = buildQuestions(S.level); S.i = 0; S.screen = "q"; render(); window.scrollTo(0, 0);
+  };
+}
+
+function itemHTML(st, it, k) {
+  const id = `it${k}`;
+  let w = "";
+  const v = st.resp[id] || {};
+  if (it.kind === "pt") w = `( <input type="text" class="num" data-r="${id}" data-c="x" value="${esc(v.x || "")}" aria-label="x-coordinate"> , <input type="text" class="num" data-r="${id}" data-c="y" value="${esc(v.y || "")}" aria-label="y-coordinate"> )`;
+  if (it.kind === "rule") w = `$(x, y) \\to$ ( <input type="text" class="expr" data-r="${id}" data-c="a" value="${esc(v.a || "")}" aria-label="new x"> , <input type="text" class="expr" data-r="${id}" data-c="b" value="${esc(v.b || "")}" aria-label="new y"> )`;
+  if (it.kind === "sel") {
+    const ord = st.itemOrders[k];
+    w = `<select data-r="${id}" data-c="s"><option value="">Choose...</option>${ord.map((j) => `<option ${v.s === it.options[j] ? "selected" : ""}>${esc(it.options[j])}</option>`).join("")}</select>`;
+  }
+  return `<div class="item" id="${id}"><span class="lab">${it.label}</span> <span>${w}</span></div>`;
+}
+
+function renderQuestion() {
+  const st = S.qs[S.i], q = st.q, total = S.qs.length;
+  const checkedCount = S.qs.filter((x) => x.checked).length;
+  let body = `<div class="meta"><span>${esc(S.first)} ${esc(S.last)} | Level: ${S.level}</span><span>Question ${S.i + 1} of ${total} | Checked: ${checkedCount} of ${total}</span></div>
+  <div class="bar"><div style="width:${(checkedCount / total) * 100}%"></div></div>
+  <div class="card">
+    <div><span class="qnum">${S.i + 1}.</span> ${q.prompt} <span class="pts">(${st.max} pt${st.max > 1 ? "s" : ""})</span></div>
+    ${q.tip ? `<div class="tip">${q.tip}</div>` : ""}
+    ${q.html || ""}`;
+  const hasGraph = q.graph || q.plot;
+  if (hasGraph) body += `<div class="graphrow"><div id="gbox"></div><div id="side" style="flex:1;min-width:240px"></div></div>`;
+  if (q.choice) body += `<div id="choice">${st.order.map((j) => `<label class="opt" data-j="${j}"><input type="radio" name="ch" value="${j}" ${st.resp.choice === j ? "checked" : ""}><span>${q.choice.options[j]}</span></label>`).join("")}</div>`;
+  if (q.multi) body += `<div id="multi">${st.order.map((j) => `<label class="opt" data-j="${j}"><input type="checkbox" value="${j}" ${(st.resp.multi || []).includes(j) ? "checked" : ""}><span>${q.multi.options[j]}</span></label>`).join("")}</div>`;
+  if (q.items && !hasGraph) body += `<div id="items">${q.items.map((it, k) => itemHTML(st, it, k)).join("")}</div>`;
+  body += `<div class="fb" id="fb"></div>
+    <div class="nav">
+      <button id="back" ${S.i === 0 ? "disabled" : ""}>Back</button>
+      <button class="primary" id="check">Check Answer</button>
+      <button id="next">${S.i === total - 1 ? "Finish" : "Next"}</button>
+    </div>
+    <div class="warn" id="navw"></div>
+  </div>`;
+  app.innerHTML = body;
+
+  if (hasGraph) {
+    const spec = q.plot ? { xr: q.plot.xr, yr: q.plot.yr, yx: q.plot.yx, boldY: q.plot.boldY, shapes: [q.plot.pre] } : q.graph;
+    const g = gridSVG(spec, !!q.plot);
+    document.getElementById("gbox").innerHTML = g.svg;
+    const side = document.getElementById("side");
+    if (q.items) side.innerHTML = `<div id="items">${q.items.map((it, k) => itemHTML(st, it, k)).join("")}</div>`;
+    if (q.plot) { side.innerHTML = `<div class="plotctl" id="pinfo"></div><div class="plotctl"><button id="undo">Undo</button><button id="clear">Clear</button></div><div style="font-size:14.5px;color:#444;margin-top:8px">Click a grid point to place the next point. Click a placed point to remove it.</div>`; setupPlot(st, g); }
+  }
+  renderMath(app);
+
+  // capture responses
+  app.querySelectorAll("[data-r]").forEach((el) => {
+    const h = () => { st.resp[el.dataset.r] = st.resp[el.dataset.r] || {}; st.resp[el.dataset.r][el.dataset.c] = el.value; };
+    el.addEventListener("input", h); el.addEventListener("change", h);
+  });
+  app.querySelectorAll('#choice input').forEach((el) => el.onchange = () => { st.resp.choice = Number(el.value); });
+  app.querySelectorAll('#multi input').forEach((el) => el.onchange = () => { st.resp.multi = [...app.querySelectorAll('#multi input:checked')].map((e) => Number(e.value)); });
+
+  document.getElementById("back").onclick = () => { S.i--; render(); window.scrollTo(0, 0); };
+  document.getElementById("next").onclick = () => {
+    if (S.i < total - 1) { S.i++; render(); window.scrollTo(0, 0); return; }
+    const left = S.qs.filter((x) => !x.checked).map((x) => x.n + 1);
+    if (left.length) { document.getElementById("navw").textContent = `Please check every question before you finish. Not checked yet: ${left.join(", ")}`; return; }
+    S.screen = "done"; S.finished = new Date(); render(); window.scrollTo(0, 0);
+  };
+  document.getElementById("check").onclick = () => grade(st, true);
+  if (st.checked) grade(st, false);
+}
+
+function setupPlot(st, g) {
+  const svg = document.querySelector("#gbox svg");
+  const draw = (marks) => {
+    const grp = svg.querySelector("g.user");
+    grp.innerHTML = st.placed.length ? polySVG({ names: st.placed.map((p) => p.L), pts: st.placed.map((p) => p.p) }, g.X, g.Y, "#1f4e9c", true, marks) : "";
+    const next = st.plotNames.find((L) => !st.placed.some((p) => p.L === L));
+    document.getElementById("pinfo").innerHTML = next ? `Next point to place: <b>${esc(next)}</b>` : "All points placed.";
+  };
+  st.redraw = draw;
+  svg.addEventListener("click", (e) => {
+    const r = svg.getBoundingClientRect();
+    const sx = (e.clientX - r.left) * (svg.viewBox.baseVal.width / r.width), sy = (e.clientY - r.top) * (svg.viewBox.baseVal.height / r.height);
+    const x = Math.round(g.xr[0] + (sx - g.pad) / CELL), y = Math.round(g.yr[1] - (sy - g.pad) / CELL);
+    if (x < g.xr[0] || x > g.xr[1] || y < g.yr[0] || y > g.yr[1]) return;
+    const hit = st.placed.findIndex((p) => p.p[0] === x && p.p[1] === y);
+    if (hit >= 0) { st.placed.splice(hit, 1); draw(); return; }
+    const next = st.plotNames.find((L) => !st.placed.some((p) => p.L === L));
+    if (!next) return;
+    st.placed.push({ L: next, p: [x, y] });
+    st.placed.sort((a, b) => st.plotNames.indexOf(a.L) - st.plotNames.indexOf(b.L));
+    draw();
+  });
+  document.getElementById("undo").onclick = () => { st.placed.pop(); draw(); };
+  document.getElementById("clear").onclick = () => { st.placed = []; draw(); };
+  draw();
+}
+
+function grade(st, isNewCheck) {
+  const q = st.q; let earned = 0; const hints = []; let answeredAll = true;
+  if (q.choice) {
+    const r = st.resp.choice; if (r == null) answeredAll = false;
+    const ok = r === q.choice.answer; if (ok) earned++;
+    app.querySelectorAll("#choice .opt").forEach((el) => { el.classList.remove("ok", "bad"); if (Number(el.dataset.j) === r) el.classList.add(ok ? "ok" : "bad"); });
+    if (!ok && q.hint) hints.push(q.hint);
+  }
+  if (q.multi) {
+    const r = (st.resp.multi || []).slice().sort(), a = q.multi.answers.slice().sort();
+    if (!r.length) answeredAll = false;
+    const ok = r.length === a.length && r.every((v, i) => v === a[i]); if (ok) earned++;
+    app.querySelectorAll("#multi .opt").forEach((el) => { el.classList.remove("ok", "bad"); if ((st.resp.multi || []).includes(Number(el.dataset.j))) el.classList.add(ok ? "ok" : "bad"); });
+    if (!ok) hints.push("Not all of your choices are right yet. " + (q.hint || ""));
+  }
+  if (q.items) q.items.forEach((it, k) => {
+    const id = `it${k}`, v = st.resp[id] || {}; let ok = false;
+    if (it.kind === "pt") { const x = parseNum(v.x), y = parseNum(v.y); if (v.x == null || v.y == null || v.x === "" || v.y === "") answeredAll = false; ok = x === it.ans[0] && y === it.ans[1]; }
+    if (it.kind === "rule") { if (!v.a || !v.b) answeredAll = false; ok = sameLin(parseLin(v.a), parseLin(it.ans[0])) && sameLin(parseLin(v.b), parseLin(it.ans[1])); }
+    if (it.kind === "sel") { if (!v.s) answeredAll = false; ok = v.s === it.ans; }
+    if (ok) earned++; else if (it.hint) hints.push(it.hint);
+    const el = document.getElementById(id); el.classList.remove("ok", "bad"); el.classList.add(ok ? "ok" : "bad");
+  });
+  if (q.plot) {
+    if (st.placed.length < st.plotNames.length) answeredAll = false;
+    const marks = st.placed.map((p) => {
+      const i = st.plotNames.indexOf(p.L), t = st.plotTarget[i];
+      const ok = t[0] === p.p[0] && t[1] === p.p[1]; if (ok) earned++; return ok ? "#1e7b34" : "#b3261e";
+    });
+    st.redraw(marks);
+    if (earned < st.max) hints.push(q.hint);
+  }
+  if (isNewCheck && !answeredAll && !st.checked) {
+    const fb = document.getElementById("fb"); fb.className = "fb show poor"; fb.innerHTML = "Please answer every part before you check.";
+    app.querySelectorAll(".ok,.bad").forEach((e) => e.classList.remove("ok", "bad")); if (q.plot) st.redraw();
+    return;
+  }
+  if (!st.checked) { st.checked = true; st.firstScore = earned; }
+  const fb = document.getElementById("fb");
+  if (earned === st.max) { fb.className = "fb show good"; fb.innerHTML = "<b>Correct!</b> Nice work."; }
+  else {
+    fb.className = "fb show poor";
+    fb.innerHTML = `<b>Not quite.</b> You have ${earned} of ${st.max} correct. Fix the parts marked in red and check again.${hints.length ? "<ul>" + [...new Set(hints)].map((h) => `<li>${h}</li>`).join("") + "</ul>" : ""}`;
+  }
+  renderMath(fb);
+  const checkedCount = S.qs.filter((x) => x.checked).length;
+  const bar = app.querySelector(".bar > div"); if (bar) bar.style.width = (checkedCount / S.qs.length) * 100 + "%";
+  const meta = app.querySelector(".meta span:last-child"); if (meta) meta.textContent = `Question ${S.i + 1} of ${S.qs.length} | Checked: ${checkedCount} of ${S.qs.length}`;
+}
+
+function renderDone() {
+  const pts = S.qs.reduce((a, x) => a + x.firstScore, 0), max = S.qs.reduce((a, x) => a + x.max, 0);
+  const pct = Math.round((pts / max) * 100);
+  const d = S.finished;
+  app.innerHTML = `<div class="card done">
+    <h1>Geometry CC 3a Check-In Practice</h1>
+    <div class="sub">Outcome 3a: Transformations</div>
+    <h2>Practice Complete</h2>
+    <div class="big">${pct}%</div>
+    <table>
+      <tr><td><b>Name</b></td><td>${esc(S.first)} ${esc(S.last)}</td></tr>
+      <tr><td><b>Level</b></td><td>${S.level}</td></tr>
+      <tr><td><b>Points (first check)</b></td><td>${pts} of ${max}</td></tr>
+      <tr><td><b>Completed</b></td><td>${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</td></tr>
+    </table>
+    <p><b>Take a screenshot of this screen and submit it on Canvas.</b></p>
+  </div>`;
+}
+
+render();
+</script>
+</body>
+</html>
