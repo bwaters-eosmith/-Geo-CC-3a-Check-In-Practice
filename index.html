@@ -413,7 +413,7 @@ function renderStart() {
     <div class="warn" id="sw"></div>
   </div>
   <div class="card" style="font-size:15.5px">
-    <b>Directions:</b> Answer one question at a time and press <b>Check Answer</b> to get feedback. You can fix your answer and check again, but your score counts only your first check. When you finish every question, take a screenshot of the completion screen and submit it on Canvas.
+    <b>Directions:</b> Answer one question at a time and press <b>Check Answer</b> to get feedback. If something is wrong, fix it and check again. Your score updates each time you check, so revised answers count. When you finish every question, take a screenshot of the completion screen and submit it on Canvas.
     <div class="warn">Do not refresh this page. Your progress is not saved.</div>
   </div>`;
   app.querySelectorAll(".levels button").forEach((b) => b.onclick = () => { S.first = fn.value; S.last = ln.value; S.level = b.dataset.l; renderStart(); });
@@ -551,12 +551,12 @@ function grade(st, isNewCheck) {
     st.redraw(marks);
     if (earned < st.max) hints.push(q.hint);
   }
-  if (isNewCheck && !answeredAll && !st.checked) {
+  if (isNewCheck && !answeredAll) {
     const fb = document.getElementById("fb"); fb.className = "fb show poor"; fb.innerHTML = "Please answer every part before you check.";
     app.querySelectorAll(".ok,.bad").forEach((e) => e.classList.remove("ok", "bad")); if (q.plot) st.redraw();
     return;
   }
-  if (!st.checked) { st.checked = true; st.firstScore = earned; }
+  if (isNewCheck || !st.checked) { st.checked = true; st.firstScore = earned; }
   const fb = document.getElementById("fb");
   if (earned === st.max) { fb.className = "fb show good"; fb.innerHTML = "<b>Correct!</b> Nice work."; }
   else {
@@ -581,7 +581,7 @@ function renderDone() {
     <table>
       <tr><td><b>Name</b></td><td>${esc(S.first)} ${esc(S.last)}</td></tr>
       <tr><td><b>Level</b></td><td>${S.level}</td></tr>
-      <tr><td><b>Points (first check)</b></td><td>${pts} of ${max}</td></tr>
+      <tr><td><b>Points</b></td><td>${pts} of ${max}</td></tr>
       <tr><td><b>Completed</b></td><td>${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</td></tr>
     </table>
     <p><b>Take a screenshot of this screen and submit it on Canvas.</b></p>
